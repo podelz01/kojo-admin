@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kojo — Admin</title>
+<style>
+  :root {
+    --brand: #1B5E20;
+    --brand-soft: #E8F5E9;
+    --bg: #F6F7F8;
+    --card: #FFFFFF;
+    --line: #E3E6E8;
+    --text: #1C2024;
+    --muted: #6B7280;
+    --danger: #C62828;
+    --warn: #EF6C00;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    background: var(--brand);
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .spacer { flex: 1; }
+  header .who { font-size: 12px; opacity: .85; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 80px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  label { display: block; font-size: 12.5px; font-weight: 600; color: #374151; margin-bottom: 5px; }
+  label .sub { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=number], input[type=email], input[type=password] {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 14px; background: #fff; color: var(--text);
+  }
+  input:focus { outline: 2px solid #A5D6A7; outline-offset: 0; border-color: var(--brand); }
+  input[disabled] { background: #F1F2F3; color: var(--muted); }
+  .row-switch { display: flex; align-items: center; gap: 10px; padding-top: 22px; }
+  .switch { position: relative; width: 46px; height: 26px; flex: 0 0 auto; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span {
+    position: absolute; inset: 0; background: #CFD4D8; border-radius: 999px;
+    transition: .18s; cursor: pointer;
+  }
+  .switch span::before {
+    content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: .18s;
+  }
+  .switch input:checked + span { background: var(--brand); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 8px;
+    border: 1px solid transparent; cursor: pointer; transition: .15s;
+  }
+  button.primary { background: var(--brand); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.ghost { background: #fff; border-color: var(--line); color: var(--text); }
+  button.ghost:hover { background: #F3F4F5; }
+  button.danger { background: #fff; border-color: #F0C4C4; color: var(--danger); }
+  button.danger:hover { background: #FDF2F2; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.sm { padding: 5px 10px; font-size: 12.5px; }
+  .error { color: var(--danger); font-size: 13px; margin-top: 12px; white-space: pre-wrap; }
+  .ok { color: var(--brand); font-size: 13px; margin-top: 12px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+  tbody tr:hover { background: #FAFBFA; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  }
+  .pill.on { background: var(--brand-soft); color: var(--brand); }
+  .pill.off { background: #F1F2F3; color: var(--muted); }
+  .pill.warn { background: #FFF4E5; color: var(--warn); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .searchbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .searchbar input { max-width: 320px; }
+  .login-wrap { max-width: 380px; margin: 12vh auto; }
+  .login-wrap .card { padding: 24px; }
+  .brandmark { font-weight: 800; letter-spacing: -.02em; font-size: 20px; color: var(--brand); margin-bottom: 4px; }
+  .hidden { display: none !important; }
+  .stack > * + * { margin-top: 14px; }
+  .action-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    th:nth-child(4), td:nth-child(4) { display: none; }
+    header { padding: 12px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="loginView" class="login-wrap">
+  <div class="card">
+    <div class="brandmark">Kojo</div>
+    <p class="hint">Masuk dengan akun admin untuk mengatur harga, kuota, dan langganan toko.</p>
+    <div class="stack">
+      <div>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="admin@contoh.com" />
+      </div>
+      <div>
+        <label for="password">Kata sandi</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button id="loginBtn" class="primary" style="width:100%">Masuk</button>
+      <div id="loginError" class="error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="appView" class="hidden">
+  <header>
+    <h1>Kojo Admin</h1>
+    <span class="who" id="whoami"></span>
+    <span class="spacer"></span>
+    <button id="logoutBtn" class="ghost sm" style="background:transparent;border-color:rgba(255,255,255,.4);color:#fff">Keluar</button>
+  </header>
+
+  <main>
+    <!-- ---------- PENGATURAN ---------- -->
+    <section class="card">
+      <h2>Pengaturan Harga &amp; Kuota</h2>
+      <p class="hint">
+        Berlaku untuk semua toko. Kuota gratis dihitung per toko; langganan yang sama membuka
+        transaksi dan pengeluaran sekaligus. Perubahan langsung dipakai aplikasi pada request berikutnya.
+      </p>
+
+      <div class="grid">
+        <div>
+          <label for="subscription_price_idr">Harga langganan <span class="sub">(per <span id="daysEcho">30</span> hari)</span></label>
+          <input id="subscription_price_idr" type="number" min="1" step="500" />
+          <div class="muted" id="priceEcho"></div>
+        </div>
+        <div>
+          <label for="subscription_days">Masa berlaku <span class="sub">(hari)</span></label>
+          <input id="subscription_days" type="number" min="1" step="1" />
+          <div class="muted" id="daysEcho2"></div>
+        </div>
+        <div>
+          <label for="extra_store_price_idr">Harga toko tambahan <span class="sub">(sekali bayar)</span></label>
+          <input id="extra_store_price_idr" type="number" min="0" step="500" />
+          <div class="muted" id="extraEcho"></div>
+        </div>
+        <div class="row-switch">
+          <label class="switch" for="paywall_enabled">
+            <input id="paywall_enabled" type="checkbox" />
+            <span></span>
+          </label>
+          <div>
+            <label for="paywall_enabled" style="margin:0">Paywall aktif</label>
+            <div class="muted">Kalau dimatikan, semua fitur terbuka tanpa langganan.</div>
+          </div>
+        </div>
+        <div>
+          <label for="free_tx_limit">Kuota gratis transaksi <span class="sub">(per toko)</span></label>
+          <input id="free_tx_limit" type="number" min="0" step="1" />
+        </div>
+        <div>
+          <label for="free_expense_limit">Kuota gratis pengeluaran <span class="sub">(per toko)</span></label>
+          <input id="free_expense_limit" type="number" min="0" step="1" />
+        </div>
+        <div>
+          <label for="android_sub_product_id">Product ID langganan — Android</label>
+          <input id="android_sub_product_id" type="text" />
+        </div>
+        <div>
+          <label for="ios_sub_product_id">Product ID langganan — iOS</label>
+          <input id="ios_sub_product_id" type="text" />
+        </div>
+        <div>
+          <label for="android_extra_store_product_id">Product ID toko tambahan — Android</label>
+          <input id="android_extra_store_product_id" type="text" />
+        </div>
+        <div>
+          <label for="ios_extra_store_product_id">Product ID toko tambahan — iOS</label>
+          <input id="ios_extra_store_product_id" type="text" />
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="saveSettings" class="primary">Simpan pengaturan</button>
+        <button id="reloadSettings" class="ghost">Muat ulang</button>
+        <span class="muted" id="settingsUpdated"></span>
+      </div>
+      <div id="settingsError" class="error"></div>
+      <div id="settingsOk" class="ok"></div>
+    </section>
+
+    <!-- ---------- TOKO ---------- -->
+    <section class="card">
+      <h2>Daftar Toko</h2>
+      <p class="hint">
+        Status langganan dihitung real-time. "+30 hari" memberi masa aktif manual (tanpa pembayaran),
+        "Cabut" langsung mengakhiri langganan toko tersebut.
+      </p>
+      <div class="searchbar">
+        <input id="storeSearch" type="text" placeholder="Cari nama toko atau email owner…" />
+        <button id="reloadStores" class="ghost">Muat ulang</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Toko</th>
+              <th>Owner</th>
+              <th>Transaksi</th>
+              <th>Pengeluaran</th>
+              <th>Langganan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="storeRows">
+            <tr><td colspan="6" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="storesError" class="error"></div>
+      <div id="storesOk" class="ok"></div>
+    </section>
+
+    <!-- ---------- KREDIT ---------- -->
+    <section class="card">
+      <h2>Kredit Toko Ekstra</h2>
+      <p class="hint">
+        Beri kredit gratis ke satu email. Kredit dipakai otomatis saat pemilik itu membuat toko berikutnya.
+        Hanya user yang sudah terdaftar yang bisa menerima kredit.
+      </p>
+      <div class="searchbar">
+        <input id="creditEmail" type="email" placeholder="email@contoh.com" />
+        <button id="grantCredit" class="primary">Beri kredit</button>
+      </div>
+      <div id="creditError" class="error"></div>
+      <div id="creditOk" class="ok"></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------
+  // Konfigurasi: ganti bila project berubah.
+  // ---------------------------------------------------------------
+  var SUPABASE_URL = "https://ldbramdxqgnmcktxjjoh.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_CUdIJMJcbYxflw900z7bJg_kaMmPZyC";
+
+  var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var stores = [];
+
+  function $(id) { return document.getElementById(id); }
+  function rupiah(n) {
+    var v = Number(n) || 0;
+    return "Rp " + v.toLocaleString("id-ID");
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function fmtDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function errText(e) {
+    if (!e) return "Terjadi kesalahan.";
+    var m = e.message || e.error_description || e.details || String(e);
+    return String(m);
+  }
+  function show(el, msg) { if (el) el.textContent = msg || ""; }
+
+  // ---------------------------------------------------------------
+  // Auth
+  // ---------------------------------------------------------------
+  async function signIn() {
+    show($("loginError"), "");
+    var email = ($("email").value || "").trim();
+    var pw = $("password").value || "";
+    if (!email || !pw) { show($("loginError"), "Email dan kata sandi wajib diisi."); return; }
+
+    $("loginBtn").disabled = true;
+    try {
+      var res = await sb.auth.signInWithPassword({ email: email, password: pw });
+      if (res.error) throw res.error;
+      // Hanya allowlist app_admins yang boleh masuk.
+      var me = await sb.rpc("admin_me");
+      if (me.error) throw me.error;
+      if (me.data !== true) {
+        await sb.auth.signOut();
+        throw new Error("Akun ini bukan admin Kojo.");
+      }
+      await enterApp();
+    } catch (e) {
+      show($("loginError"), errText(e));
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  }
+
+  async function signOut() {
+    await sb.auth.signOut();
+    $("appView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    $("password").value = "";
+  }
+
+  async function enterApp() {
+    var who = await sb.auth.getUser();
+    var email = who && who.data && who.data.user ? who.data.user.email : "";
+    $("whoami").textContent = email ? "Masuk sebagai " + email : "";
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    await Promise.all([loadSettings(), loadStores()]);
+  }
+
+  // ---------------------------------------------------------------
+  // Pengaturan
+  // ---------------------------------------------------------------
+  var SETTING_FIELDS = [
+    "subscription_price_idr", "subscription_days", "free_tx_limit", "free_expense_limit",
+    "extra_store_price_idr",
+    "android_sub_product_id", "ios_sub_product_id",
+    "android_extra_store_product_id", "ios_extra_store_product_id"
+  ];
+
+  function fillSettings(row) {
+    SETTING_FIELDS.forEach(function (k) {
+      var el = $(k);
+      if (el) el.value = row[k];
+    });
+    $("paywall_enabled").checked = !!row.paywall_enabled;
+    $("settingsUpdated").textContent = row.updated_at ? "Terakhir diubah: " + fmtDate(row.updated_at) : "";
+    echoPrice();
+  }
+
+  function echoPrice() {
+    var p = Number($("subscription_price_idr").value) || 0;
+    var d = Number($("subscription_days").value) || 0;
+    var e = Number($("extra_store_price_idr").value) || 0;
+    $("priceEcho").textContent = rupiah(p);
+    $("daysEcho").textContent = d;
+    $("daysEcho2").textContent = "≈ " + d + " hari per pembayaran";
+    $("extraEcho").textContent = rupiah(e);
+  }
+
+  async function loadSettings() {
+    show($("settingsError"), "");
+    show($("settingsOk"), "");
+    var res = await sb.from("app_settings")
+      .select("*")
+      .eq("id", 1)
+      .limit(1);
+    if (res.error) { show($("settingsError"), errText(res.error)); return; }
+    if (res.data && res.data.length) fillSettings(res.data[0]);
+  }
+
+  function readSettings() {
+    var payload = {};
+    for (var i = 0; i < SETTING_FIELDS.length; i++) {
+      var k = SETTING_FIELDS[i];
+      var el = $(k);
+      if (!el) continue;
+      var v = el.value.trim();
+      if (v === "") throw new Error("Kolom " + k + " tidak boleh kosong.");
+      if (k.indexOf("_id") > -1) {
+        payload[k] = v;
+      } else {
+        var n = Number(v);
+        if (!isFinite(n) || Math.floor(n) !== n) throw new Error("Kolom " + k + " harus bilangan bulat.");
+        if (n < 0) throw new Error("Kolom " + k + " tidak boleh negatif.");
+        payload[k] = n;
+      }
+    }
+    if (payload.subscription_price_idr <= 0) throw new Error("Harga langganan harus lebih dari 0.");
+    if (payload.subscription_days <= 0) throw new Error("Masa berlaku harus lebih dari 0 hari.");
+    payload.paywall_enabled = $("paywall_enabled").checked;
+    return payload;
+  }
+
+  async function saveSettings() {
+    show($("settingsError"), "");
+    show($("settingsOk"), "");
+    var payload;
+    try {
+      payload = readSettings();
+    } catch (e) {
+      show($("settingsError"), errText(e));
+      return;
+    }
+    $("saveSettings").disabled = true;
+    try {
+      var res = await sb.rpc("admin_update_settings", { p: payload });
+      if (res.error) throw res.error;
+      if (res.data) fillSettings(res.data);
+      show($("settingsOk"), "Pengaturan tersimpan.");
+    } catch (e) {
+      show($("settingsError"), errText(e));
+    } finally {
+      $("saveSettings").disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Toko
+  // ---------------------------------------------------------------
+  function subCell(s) {
+    if (s.subscribed) {
+      return '<span class="pill on">Aktif</span><div class="muted">s/d ' + esc(fmtDate(s.expires_at)) + "</div>";
+    }
+    if (s.expires_at) {
+      return '<span class="pill warn">Berakhir</span><div class="muted">' + esc(fmtDate(s.expires_at)) + "</div>";
+    }
+    return '<span class="pill off">Belum</span>';
+  }
+
+  function quotaCell(used, limit, cls) {
+    var u = Number(used) || 0;
+    var l = Number(limit) || 0;
+    var warn = u >= l && l > 0;
+    return '<span class="num ' + (cls || "") + '"' + (warn ? ' style="color:var(--danger);font-weight:700"' : "") +
+      ">" + u + " / " + l + "</span>";
+  }
+
+  function renderStores() {
+    var q = ($("storeSearch").value || "").toLowerCase().trim();
+    var rows = stores.filter(function (s) {
+      if (!q) return true;
+      return String(s.name || "").toLowerCase().indexOf(q) > -1 ||
+             String(s.owners || "").toLowerCase().indexOf(q) > -1;
+    });
+    var html = rows.map(function (s) {
+      return "<tr>" +
+        "<td><strong>" + esc(s.name) + "</strong>" +
+          '<div class="muted">dibuat ' + esc(fmtDate(s.created_at)) + " · " + (s.member_count || 0) + " anggota</div></td>" +
+        '<td class="muted">' + esc(s.owners || "—") + "</td>" +
+        '<td class="num">' + quotaCell(s.tx_used, s.tx_limit) + "</td>" +
+        '<td class="num">' + quotaCell(s.expense_used, s.expense_limit) + "</td>" +
+        "<td>" + subCell(s) + "</td>" +
+        '<td><div class="action-cell">' +
+          '<button class="ghost sm" data-grant="' + esc(s.id) + '">+30 hari</button>' +
+          '<button class="danger sm" data-revoke="' + esc(s.id) + '">Cabut</button>' +
+        "</div></td>" +
+      "</tr>";
+    }).join("");
+    $("storeRows").innerHTML = html || '<tr><td colspan="6" class="muted">Tidak ada toko yang cocok.</td></tr>';
+  }
+
+  async function loadStores() {
+    show($("storesError"), "");
+    show($("storesOk"), "");
+    var res = await sb.rpc("admin_list_stores");
+    if (res.error) { show($("storesError"), errText(res.error)); return; }
+    stores = Array.isArray(res.data) ? res.data : [];
+    renderStores();
+  }
+
+  function storeName(id) {
+    var s = stores.filter(function (x) { return x.id === id; })[0];
+    return s ? s.name : id;
+  }
+
+  async function grantSubscription(id) {
+    show($("storesError"), "");
+    show($("storesOk"), "");
+    try {
+      var res = await sb.rpc("admin_grant_subscription", { p_store_id: id, p_days: 30 });
+      if (res.error) throw res.error;
+      show($("storesOk"), "+30 hari diberikan ke " + storeName(id) + ".");
+      await loadStores();
+    } catch (e) {
+      show($("storesError"), errText(e));
+    }
+  }
+
+  async function revokeSubscription(id) {
+    if (!confirm("Cabut langganan " + storeName(id) + "? Toko kembali ke kuota gratis.")) return;
+    show($("storesError"), "");
+    show($("storesOk"), "");
+    try {
+      var res = await sb.rpc("admin_revoke_subscription", { p_store_id: id });
+      if (res.error) throw res.error;
+      show($("storesOk"), "Langganan " + storeName(id) + " dicabut.");
+      await loadStores();
+    } catch (e) {
+      show($("storesError"), errText(e));
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Kredit toko ekstra
+  // ---------------------------------------------------------------
+  async function grantCredit() {
+    show($("creditError"), "");
+    show($("creditOk"), "");
+    var email = ($("creditEmail").value || "").trim();
+    if (!email) { show($("creditError"), "Email wajib diisi."); return; }
+    $("grantCredit").disabled = true;
+    try {
+      var res = await sb.rpc("admin_grant_extra_store_credit", { p_email: email });
+      if (res.error) throw res.error;
+      show($("creditOk"), "Kredit toko ekstra diberikan ke " + email + ".");
+      $("creditEmail").value = "";
+    } catch (e) {
+      show($("creditError"), errText(e));
+    } finally {
+      $("grantCredit").disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Wiring
+  // ---------------------------------------------------------------
+  $("loginBtn").addEventListener("click", signIn);
+  $("password").addEventListener("keydown", function (e) { if (e.key === "Enter") signIn(); });
+  $("logoutBtn").addEventListener("click", signOut);
+  $("saveSettings").addEventListener("click", saveSettings);
+  $("reloadSettings").addEventListener("click", loadSettings);
+  $("reloadStores").addEventListener("click", loadStores);
+  $("grantCredit").addEventListener("click", grantCredit);
+
+  ["subscription_price_idr", "subscription_days", "extra_store_price_idr"].forEach(function (id) {
+    $(id).addEventListener("input", echoPrice);
+  });
+
+  $("storeSearch").addEventListener("input", renderStores);
+
+  $("storeRows").addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "BUTTON") return;
+    var g = t.getAttribute("data-grant");
+    var r = t.getAttribute("data-revoke");
+    if (g) grantSubscription(g);
+    if (r) revokeSubscription(r);
+  });
+
+  // Sesi lama: langsung masuk kalau masih admin.
+  (async function boot() {
+    var s = await sb.auth.getSession();
+    if (s && s.data && s.data.session) {
+      var me = await sb.rpc("admin_me");
+      if (!me.error && me.data === true) { await enterApp(); return; }
+      await sb.auth.signOut();
+    }
+    $("loginView").classList.remove("hidden");
+  })();
+})();
+</script>
+</body>
+</html>

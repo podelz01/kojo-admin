@@ -115,7 +115,7 @@
 <div id="loginView" class="login-wrap">
   <div class="card">
     <div class="brandmark">Kojo</div>
-    <p class="hint">Masuk dengan akun admin untuk mengatur harga, kuota, dan langganan toko.</p>
+    <p class="hint">Masuk dengan email &amp; kata sandi akun Kojo (akun Supabase) yang terdaftar sebagai admin, untuk mengatur harga, kuota, dan langganan toko.</p>
     <div class="stack">
       <div>
         <label for="email">Email</label>
@@ -256,6 +256,32 @@
       <div id="creditError" class="error"></div>
       <div id="creditOk" class="ok"></div>
     </section>
+
+    <!-- ---------- ADMIN ---------- -->
+    <section class="card">
+      <h2>Admin CMS</h2>
+      <p class="hint">
+        Hanya email di bawah yang bisa masuk ke CMS ini. Admin yang sudah masuk bisa menambah atau
+        menghapus admin lain. Untuk bisa login, email harus punya akun Kojo (terdaftar di aplikasi)
+        dan memakai kata sandi akun Kojo tersebut.
+      </p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Email</th><th>Ditambahkan</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="adminRows">
+            <tr><td colspan="3" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="searchbar">
+        <input id="newAdminEmail" type="email" placeholder="email-admin@contoh.com" />
+        <button id="addAdmin" class="primary">Tambah admin</button>
+      </div>
+      <div id="adminError" class="error"></div>
+      <div id="adminOk" class="ok"></div>
+    </section>
   </main>
 </div>
 
@@ -337,7 +363,7 @@
     $("whoami").textContent = email ? "Masuk sebagai " + email : "";
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
-    await Promise.all([loadSettings(), loadStores()]);
+    await Promise.all([loadSettings(), loadStores(), loadAdmins()]);
   }
 
   // ---------------------------------------------------------------
@@ -535,6 +561,67 @@
   }
 
   // ---------------------------------------------------------------
+  // Admin CMS
+  // ---------------------------------------------------------------
+  var admins = [];
+  function renderAdmins() {
+    var html = admins.map(function (a) {
+      var when = a.created_at ? fmtDate(a.created_at) : "";
+      var btn = a.is_self
+        ? '<span class="muted">(akun Anda)</span>'
+        : '<button class="ghost sm" data-remove-admin="' + esc(a.email) + '">Hapus</button>';
+      return "<tr><td>" + esc(a.email) + "</td><td>" + esc(when) + "</td><td>" + btn + "</td></tr>";
+    }).join("");
+    $("adminRows").innerHTML = html || '<tr><td colspan="3" class="muted">Belum ada admin.</td></tr>';
+  }
+
+  async function loadAdmins() {
+    show($("adminError"), "");
+    var res = await sb.rpc("admin_list_admins");
+    if (res.error) { show($("adminError"), errText(res.error)); return; }
+    admins = Array.isArray(res.data) ? res.data : [];
+    renderAdmins();
+  }
+
+  async function addAdmin() {
+    show($("adminError"), ""); show($("adminOk"), "");
+    var email = ($("newAdminEmail").value || "").trim();
+    if (!email) { show($("adminError"), "Email wajib diisi."); return; }
+    $("addAdmin").disabled = true;
+    try {
+      var res = await sb.rpc("admin_add_admin", { p_email: email });
+      if (res.error) throw res.error;
+      var d = res.data || {};
+      var msg = d.added
+        ? ("Admin " + d.email + " ditambahkan.")
+        : (d.email + " sudah terdaftar sebagai admin.");
+      if (d.has_account === false) {
+        msg += " Catatan: email ini belum punya akun Kojo — daftar dulu di aplikasi supaya bisa login.";
+      }
+      show($("adminOk"), msg);
+      $("newAdminEmail").value = "";
+      await loadAdmins();
+    } catch (e) {
+      show($("adminError"), errText(e));
+    } finally {
+      $("addAdmin").disabled = false;
+    }
+  }
+
+  async function removeAdmin(email) {
+    if (!confirm("Hapus admin " + email + "?")) return;
+    show($("adminError"), ""); show($("adminOk"), "");
+    try {
+      var res = await sb.rpc("admin_remove_admin", { p_email: email });
+      if (res.error) throw res.error;
+      show($("adminOk"), "Admin " + email + " dihapus.");
+      await loadAdmins();
+    } catch (e) {
+      show($("adminError"), errText(e));
+    }
+  }
+
+  // ---------------------------------------------------------------
   // Wiring
   // ---------------------------------------------------------------
   $("loginBtn").addEventListener("click", signIn);
@@ -544,6 +631,14 @@
   $("reloadSettings").addEventListener("click", loadSettings);
   $("reloadStores").addEventListener("click", loadStores);
   $("grantCredit").addEventListener("click", grantCredit);
+  $("addAdmin").addEventListener("click", addAdmin);
+  $("newAdminEmail").addEventListener("keydown", function (e) { if (e.key === "Enter") addAdmin(); });
+  $("adminRows").addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t) return;
+    var rm = t.getAttribute && t.getAttribute("data-remove-admin");
+    if (rm) removeAdmin(rm);
+  });
 
   ["subscription_price_idr", "subscription_days", "extra_store_price_idr"].forEach(function (id) {
     $(id).addEventListener("input", echoPrice);

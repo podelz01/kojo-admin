@@ -93,6 +93,7 @@
   .pill.on { background: var(--brand-soft); color: var(--brand); }
   .pill.off { background: #F1F2F3; color: var(--muted); }
   .pill.warn { background: #FFF4E5; color: var(--warn); }
+  .pill.expired { background: #FDE8E8; color: var(--danger); }
   .muted { color: var(--muted); font-size: 12px; }
   .num { font-variant-numeric: tabular-nums; }
   .searchbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -103,6 +104,8 @@
   .hidden { display: none !important; }
   .stack > * + * { margin-top: 14px; }
   .action-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .pager .muted { font-size: 12.5px; }
   @media (max-width: 640px) {
     th:nth-child(4), td:nth-child(4) { display: none; }
     header { padding: 12px 14px; }
@@ -214,8 +217,9 @@
     <section class="card">
       <h2>Daftar Toko</h2>
       <p class="hint">
-        Status langganan dihitung real-time. "+30 hari" memberi masa aktif manual (tanpa pembayaran),
-        "Cabut" langsung mengakhiri langganan toko tersebut.
+        Status langganan dihitung real-time. "+7 hari" / "+30 hari" memberi masa aktif manual (tanpa pembayaran),
+        "Cabut" langsung mengakhiri langganan toko tersebut. Penambahan hari tidak bisa dibatalkan —
+        konfirmasi muncul sebelum diberikan.
       </p>
       <div class="searchbar">
         <input id="storeSearch" type="text" placeholder="Cari nama toko atau email owner…" />
@@ -238,6 +242,11 @@
           </tbody>
         </table>
       </div>
+      <div class="pager">
+        <button id="storePrev" class="ghost sm">← Sebelumnya</button>
+        <span class="muted" id="storePageInfo"></span>
+        <button id="storeNext" class="ghost sm">Berikutnya →</button>
+      </div>
       <div id="storesError" class="error"></div>
       <div id="storesOk" class="ok"></div>
     </section>
@@ -252,6 +261,31 @@
       <div class="searchbar">
         <input id="creditEmail" type="email" placeholder="email@contoh.com" />
         <button id="grantCredit" class="primary">Beri kredit</button>
+      </div>
+      <div class="searchbar">
+        <input id="creditSearch" type="text" placeholder="Cari email penerima kredit…" />
+        <button id="reloadCredits" class="ghost">Muat ulang</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Sumber</th>
+              <th>Status</th>
+              <th>Diberikan</th>
+              <th>Dipakai untuk toko</th>
+            </tr>
+          </thead>
+          <tbody id="creditRows">
+            <tr><td colspan="5" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="creditPrev" class="ghost sm">← Sebelumnya</button>
+        <span class="muted" id="creditPageInfo"></span>
+        <button id="creditNext" class="ghost sm">Berikutnya →</button>
       </div>
       <div id="creditError" class="error"></div>
       <div id="creditOk" class="ok"></div>
@@ -297,7 +331,14 @@
   var SUPABASE_KEY = "sb_publishable_CUdIJMJcbYxflw900z7bJg_kaMmPZyC";
 
   var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var STORE_PAGE_SIZE = 25;
+  var CREDIT_PAGE_SIZE = 25;
   var stores = [];
+  var storePage = 0;
+  var storeTotal = 0;
+  var credits = [];
+  var creditPage = 0;
+  var creditTotal = 0;
 
   function $(id) { return document.getElementById(id); }
   function rupiah(n) {
@@ -363,7 +404,7 @@
     $("whoami").textContent = email ? "Masuk sebagai " + email : "";
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
-    await Promise.all([loadSettings(), loadStores(), loadAdmins()]);
+    await Promise.all([loadSettings(), loadStores(), loadCredits(), loadAdmins()]);
   }
 
   // ---------------------------------------------------------------
@@ -460,8 +501,9 @@
     if (s.subscribed) {
       return '<span class="pill on">Aktif</span><div class="muted">s/d ' + esc(fmtDate(s.expires_at)) + "</div>";
     }
-    if (s.expires_at) {
-      return '<span class="pill warn">Berakhir</span><div class="muted">' + esc(fmtDate(s.expires_at)) + "</div>";
+    if (s.expires_at || s.status === "expired" || s.status === "cancelled") {
+      return '<span class="pill expired">Kadaluarsa</span>' +
+        (s.expires_at ? '<div class="muted">' + esc(fmtDate(s.expires_at)) + "</div>" : "");
     }
     return '<span class="pill off">Belum</span>';
   }
@@ -474,14 +516,18 @@
       ">" + u + " / " + l + "</span>";
   }
 
+  function renderPager(prefix, page, total, size) {
+    var pages = Math.max(1, Math.ceil(total / size));
+    var from = total ? page * size + 1 : 0;
+    var to = Math.min(total, (page + 1) * size);
+    $(prefix + "PageInfo").textContent = "Menampilkan " + from + "–" + to + " dari " + total +
+      " (halaman " + (page + 1) + " / " + pages + ")";
+    $(prefix + "Prev").disabled = page <= 0;
+    $(prefix + "Next").disabled = (page + 1) >= pages;
+  }
+
   function renderStores() {
-    var q = ($("storeSearch").value || "").toLowerCase().trim();
-    var rows = stores.filter(function (s) {
-      if (!q) return true;
-      return String(s.name || "").toLowerCase().indexOf(q) > -1 ||
-             String(s.owners || "").toLowerCase().indexOf(q) > -1;
-    });
-    var html = rows.map(function (s) {
+    var html = stores.map(function (s) {
       return "<tr>" +
         "<td><strong>" + esc(s.name) + "</strong>" +
           '<div class="muted">dibuat ' + esc(fmtDate(s.created_at)) + " · " + (s.member_count || 0) + " anggota</div></td>" +
@@ -490,20 +536,30 @@
         '<td class="num">' + quotaCell(s.expense_used, s.expense_limit) + "</td>" +
         "<td>" + subCell(s) + "</td>" +
         '<td><div class="action-cell">' +
-          '<button class="ghost sm" data-grant="' + esc(s.id) + '">+30 hari</button>' +
+          '<button class="ghost sm" data-grant="' + esc(s.id) + '" data-days="7">+7 hari</button>' +
+          '<button class="ghost sm" data-grant="' + esc(s.id) + '" data-days="30">+30 hari</button>' +
           '<button class="danger sm" data-revoke="' + esc(s.id) + '">Cabut</button>' +
         "</div></td>" +
       "</tr>";
     }).join("");
     $("storeRows").innerHTML = html || '<tr><td colspan="6" class="muted">Tidak ada toko yang cocok.</td></tr>';
+    renderPager("store", storePage, storeTotal, STORE_PAGE_SIZE);
   }
 
-  async function loadStores() {
+  async function loadStores(page) {
+    if (typeof page === "number") storePage = page;
     show($("storesError"), "");
-    show($("storesOk"), "");
-    var res = await sb.rpc("admin_list_stores");
+    var res = await sb.rpc("admin_list_stores_page", {
+      p_limit: STORE_PAGE_SIZE,
+      p_offset: storePage * STORE_PAGE_SIZE,
+      p_search: ($("storeSearch").value || "").trim() || null
+    });
     if (res.error) { show($("storesError"), errText(res.error)); return; }
-    stores = Array.isArray(res.data) ? res.data : [];
+    var d = res.data || {};
+    storeTotal = Number(d.total) || 0;
+    stores = Array.isArray(d.items) ? d.items : [];
+    var pages = Math.max(1, Math.ceil(storeTotal / STORE_PAGE_SIZE));
+    if (storePage >= pages) { storePage = pages - 1; return loadStores(); }
     renderStores();
   }
 
@@ -512,13 +568,15 @@
     return s ? s.name : id;
   }
 
-  async function grantSubscription(id) {
+  async function grantSubscription(id, days) {
+    var n = Number(days) || 30;
+    if (!confirm("Berikan langganan +" + n + " hari ke " + storeName(id) + "?\n\nPenambahan hari ini tidak bisa dibatalkan.")) return;
     show($("storesError"), "");
     show($("storesOk"), "");
     try {
-      var res = await sb.rpc("admin_grant_subscription", { p_store_id: id, p_days: 30 });
+      var res = await sb.rpc("admin_grant_subscription", { p_store_id: id, p_days: n });
       if (res.error) throw res.error;
-      show($("storesOk"), "+30 hari diberikan ke " + storeName(id) + ".");
+      show($("storesOk"), "+" + n + " hari diberikan ke " + storeName(id) + ".");
       await loadStores();
     } catch (e) {
       show($("storesError"), errText(e));
@@ -542,17 +600,63 @@
   // ---------------------------------------------------------------
   // Kredit toko ekstra
   // ---------------------------------------------------------------
+  function creditSourceLabel(c) {
+    if (c.platform === "manual") return "Admin";
+    if (c.platform === "android") return "Google Play";
+    if (c.platform === "ios") return "App Store";
+    return c.platform || "—";
+  }
+
+  function renderCredits() {
+    var html = credits.map(function (c) {
+      var status = c.status === "used"
+        ? '<span class="pill on">Terpakai</span>'
+        : '<span class="pill warn">Tersedia</span>';
+      var used = c.consumed_by_store
+        ? esc(c.consumed_store_name || c.consumed_by_store)
+        : '<span class="muted">—</span>';
+      return "<tr>" +
+        "<td><strong>" + esc(c.email || "—") + "</strong></td>" +
+        '<td class="muted">' + esc(creditSourceLabel(c)) + "</td>" +
+        "<td>" + status + "</td>" +
+        '<td class="muted">' + esc(fmtDate(c.created_at)) + "</td>" +
+        "<td>" + used + "</td>" +
+      "</tr>";
+    }).join("");
+    $("creditRows").innerHTML = html || '<tr><td colspan="5" class="muted">Belum ada kredit yang diberikan.</td></tr>';
+    renderPager("credit", creditPage, creditTotal, CREDIT_PAGE_SIZE);
+  }
+
+  async function loadCredits(page) {
+    if (typeof page === "number") creditPage = page;
+    show($("creditError"), "");
+    var res = await sb.rpc("admin_list_extra_store_credits", {
+      p_limit: CREDIT_PAGE_SIZE,
+      p_offset: creditPage * CREDIT_PAGE_SIZE,
+      p_search: ($("creditSearch").value || "").trim() || null
+    });
+    if (res.error) { show($("creditError"), errText(res.error)); return; }
+    var d = res.data || {};
+    creditTotal = Number(d.total) || 0;
+    credits = Array.isArray(d.items) ? d.items : [];
+    var pages = Math.max(1, Math.ceil(creditTotal / CREDIT_PAGE_SIZE));
+    if (creditPage >= pages) { creditPage = pages - 1; return loadCredits(); }
+    renderCredits();
+  }
+
   async function grantCredit() {
     show($("creditError"), "");
     show($("creditOk"), "");
     var email = ($("creditEmail").value || "").trim();
     if (!email) { show($("creditError"), "Email wajib diisi."); return; }
+    if (!confirm("Beri kredit toko ekstra ke " + email + "?\n\nKredit yang sudah diberikan tidak bisa dibatalkan.")) return;
     $("grantCredit").disabled = true;
     try {
       var res = await sb.rpc("admin_grant_extra_store_credit", { p_email: email });
       if (res.error) throw res.error;
       show($("creditOk"), "Kredit toko ekstra diberikan ke " + email + ".");
       $("creditEmail").value = "";
+      await loadCredits(0);
     } catch (e) {
       show($("creditError"), errText(e));
     } finally {
@@ -629,7 +733,12 @@
   $("logoutBtn").addEventListener("click", signOut);
   $("saveSettings").addEventListener("click", saveSettings);
   $("reloadSettings").addEventListener("click", loadSettings);
-  $("reloadStores").addEventListener("click", loadStores);
+  $("reloadStores").addEventListener("click", function () { loadStores(); });
+  $("storePrev").addEventListener("click", function () { if (storePage > 0) loadStores(storePage - 1); });
+  $("storeNext").addEventListener("click", function () { loadStores(storePage + 1); });
+  $("reloadCredits").addEventListener("click", function () { loadCredits(); });
+  $("creditPrev").addEventListener("click", function () { if (creditPage > 0) loadCredits(creditPage - 1); });
+  $("creditNext").addEventListener("click", function () { loadCredits(creditPage + 1); });
   $("grantCredit").addEventListener("click", grantCredit);
   $("addAdmin").addEventListener("click", addAdmin);
   $("newAdminEmail").addEventListener("keydown", function (e) { if (e.key === "Enter") addAdmin(); });
@@ -644,14 +753,24 @@
     $(id).addEventListener("input", echoPrice);
   });
 
-  $("storeSearch").addEventListener("input", renderStores);
+  var storeSearchTimer = null;
+  $("storeSearch").addEventListener("input", function () {
+    clearTimeout(storeSearchTimer);
+    storeSearchTimer = setTimeout(function () { loadStores(0); }, 300);
+  });
+  var creditSearchTimer = null;
+  $("creditSearch").addEventListener("input", function () {
+    clearTimeout(creditSearchTimer);
+    creditSearchTimer = setTimeout(function () { loadCredits(0); }, 300);
+  });
 
   $("storeRows").addEventListener("click", function (e) {
     var t = e.target;
     if (!t || t.tagName !== "BUTTON") return;
     var g = t.getAttribute("data-grant");
+    var gd = t.getAttribute("data-days");
     var r = t.getAttribute("data-revoke");
-    if (g) grantSubscription(g);
+    if (g) grantSubscription(g, gd);
     if (r) revokeSubscription(r);
   });
 

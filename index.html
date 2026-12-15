@@ -94,6 +94,7 @@
   .pill.off { background: #F1F2F3; color: var(--muted); }
   .pill.warn { background: #FFF4E5; color: var(--warn); }
   .pill.expired { background: #FDE8E8; color: var(--danger); }
+  .pill.revoked { background: #F1F2F3; color: #4B5563; }
   .muted { color: var(--muted); font-size: 12px; }
   .num { font-variant-numeric: tabular-nums; }
   .searchbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -256,7 +257,8 @@
       <h2>Kredit Toko Ekstra</h2>
       <p class="hint">
         Beri kredit gratis ke satu email. Kredit dipakai otomatis saat pemilik itu membuat toko berikutnya.
-        Hanya user yang sudah terdaftar yang bisa menerima kredit.
+        Hanya user yang sudah terdaftar yang bisa menerima kredit. Kredit yang <strong>belum dipakai</strong>
+        bisa dibatalkan (tidak bisa dipakai lagi); kredit yang sudah dipakai toko tidak bisa dibatalkan.
       </p>
       <div class="searchbar">
         <input id="creditEmail" type="email" placeholder="email@contoh.com" />
@@ -275,10 +277,11 @@
               <th>Status</th>
               <th>Diberikan</th>
               <th>Dipakai untuk toko</th>
+              <th>Aksi</th>
             </tr>
           </thead>
           <tbody id="creditRows">
-            <tr><td colspan="5" class="muted">Memuat…</td></tr>
+            <tr><td colspan="6" class="muted">Memuat…</td></tr>
           </tbody>
         </table>
       </div>
@@ -611,9 +614,12 @@
     var html = credits.map(function (c) {
       var status = c.status === "used"
         ? '<span class="pill on">Terpakai</span>'
-        : '<span class="pill warn">Tersedia</span>';
+        : (c.status === "revoked" ? '<span class="pill revoked">Dibatalkan</span>' : '<span class="pill warn">Tersedia</span>');
       var used = c.consumed_by_store
         ? esc(c.consumed_store_name || c.consumed_by_store)
+        : '<span class="muted">—</span>';
+      var action = c.status === "available"
+        ? '<button class="danger sm" data-cancel-credit="' + esc(c.id) + '" data-credit-email="' + esc(c.email || "") + '">Batalkan</button>'
         : '<span class="muted">—</span>';
       return "<tr>" +
         "<td><strong>" + esc(c.email || "—") + "</strong></td>" +
@@ -621,9 +627,10 @@
         "<td>" + status + "</td>" +
         '<td class="muted">' + esc(fmtDate(c.created_at)) + "</td>" +
         "<td>" + used + "</td>" +
+        "<td>" + action + "</td>" +
       "</tr>";
     }).join("");
-    $("creditRows").innerHTML = html || '<tr><td colspan="5" class="muted">Belum ada kredit yang diberikan.</td></tr>';
+    $("creditRows").innerHTML = html || '<tr><td colspan="6" class="muted">Belum ada kredit yang diberikan.</td></tr>';
     renderPager("credit", creditPage, creditTotal, CREDIT_PAGE_SIZE);
   }
 
@@ -642,6 +649,20 @@
     var pages = Math.max(1, Math.ceil(creditTotal / CREDIT_PAGE_SIZE));
     if (creditPage >= pages) { creditPage = pages - 1; return loadCredits(); }
     renderCredits();
+  }
+
+  async function cancelCredit(id, email) {
+    if (!confirm("Batalkan kredit toko ekstra untuk " + (email || "penerima") + "?\n\nSetelah dibatalkan, kredit tidak bisa dipakai lagi.")) return;
+    show($("creditError"), "");
+    show($("creditOk"), "");
+    try {
+      var res = await sb.rpc("admin_cancel_extra_store_credit", { p_credit_id: id });
+      if (res.error) throw res.error;
+      show($("creditOk"), "Kredit untuk " + (email || "penerima") + " dibatalkan.");
+      await loadCredits();
+    } catch (e) {
+      show($("creditError"), errText(e));
+    }
   }
 
   async function grantCredit() {
@@ -762,6 +783,13 @@
   $("creditSearch").addEventListener("input", function () {
     clearTimeout(creditSearchTimer);
     creditSearchTimer = setTimeout(function () { loadCredits(0); }, 300);
+  });
+
+  $("creditRows").addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "BUTTON") return;
+    var cid = t.getAttribute("data-cancel-credit");
+    if (cid) cancelCredit(cid, t.getAttribute("data-credit-email"));
   });
 
   $("storeRows").addEventListener("click", function (e) {

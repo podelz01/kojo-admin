@@ -26,7 +26,7 @@ CORS/`file://` di browser tertentu).
 |---|---|
 | Pengaturan Harga & Kuota | `select app_settings` + `admin_update_settings(jsonb)` |
 | Daftar Toko | `admin_list_stores_page(p_limit,p_offset,p_search)` (paging 25/halaman, cari nama/email owner), `admin_grant_subscription(uuid,int)` (+7/+30 hari, dengan konfirmasi), `admin_revoke_subscription(uuid)` |
-| Kredit Toko Ekstra | `admin_grant_extra_store_credit(email)` + `admin_list_extra_store_credits(p_limit,p_offset,p_search)` (daftar kredit: email, sumber, status Tersedia/Terpakai, toko pemakai) |
+| Kredit Toko Ekstra | `admin_grant_extra_store_credit(email)` + `admin_list_extra_store_credits(p_limit,p_offset,p_search)` (daftar kredit: email, sumber, status Tersedia/Terpakai/Dibatalkan, toko pemakai), `admin_cancel_extra_store_credit(id)` (batalkan kredit yang belum dipakai) |
 | Gerbang login | `admin_me()` — dipanggil setelah `signInWithPassword`; false ⇒ langsung sign out |
 
 Semua RPC admin memeriksa ulang email pemanggil ke `app_admins` di server, jadi
@@ -53,5 +53,6 @@ on conflict (email) do nothing;
 - Daftar toko & daftar kredit memakai paging server-side (25 per halaman, cari via
   kotak pencarian). Status langganan yang lewat masa berlaku ditampilkan
   **Kadaluarsa**.
-- Tombol +7/+30 hari dan "Beri kredit" meminta konfirmasi; penambahan hari/kredit
-  yang sudah diberikan tidak bisa dibatalkan.
+- Tombol +7/+30 hari dan "Beri kredit" meminta konfirmasi; penambahan hari tidak
+  bisa dibatalkan. Kredit toko ekstra yang **belum dipakai** bisa dibatalkan
+  (tidak bisa dipakai lagi); kredit yang sudah dipakai toko tidak bisa dibatalkan.

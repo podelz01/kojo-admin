@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Audit 2026-12-15 (admin M-1): CSP membatasi sumber script/koneksi. GitHub Pages
+     tidak bisa set header, jadi pakai meta (frame-ancestors di meta diabaikan browser —
+     pakai frame-bust di bawah). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ldbramdxqgnmcktxjjoh.supabase.co wss://ldbramdxqgnmcktxjjoh.supabase.co; object-src 'none'; base-uri 'self'" />
+<script>
+  // Audit 2026-12-15 (admin M-1): anti-clickjacking — jangan biarkan admin di-embed iframe.
+  if (window.top !== window.self) window.top.location = window.self.location;
+</script>
 <title>Kojo — Admin</title>
 <style>
   :root {
@@ -333,7 +341,11 @@
   var SUPABASE_URL = "https://ldbramdxqgnmcktxjjoh.supabase.co";
   var SUPABASE_KEY = "sb_publishable_CUdIJMJcbYxflw900z7bJg_kaMmPZyC";
 
-  var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Audit 2026-12-15 (admin M-10): kunci session di-namespaced supaya tidak berbagi
+  // localStorage dengan project GitHub Pages lain di podelz01.github.io (sekali re-login).
+  var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storageKey: "kojo-admin-session" },
+  });
   var STORE_PAGE_SIZE = 25;
   var CREDIT_PAGE_SIZE = 25;
   var stores = [];

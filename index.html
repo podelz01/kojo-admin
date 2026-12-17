@@ -11,15 +11,17 @@
   // Audit 2026-12-15 (admin M-1): anti-clickjacking — jangan biarkan admin di-embed iframe.
   if (window.top !== window.self) window.top.location = window.self.location;
 </script>
-<title>Kojo — Admin</title>
+<title>Kojo Kasir — Admin</title>
 <style>
   :root {
-    --brand: #1B5E20;
-    --brand-soft: #E8F5E9;
-    --bg: #F6F7F8;
+    /* Tone Kojo Kasir (amber, mengikuti logo aplikasi) — 2026-12-17 */
+    --brand: #E89900;
+    --brand-soft: #FFF6DE;
+    --bg: #FBF8F1;
     --card: #FFFFFF;
-    --line: #E3E6E8;
-    --text: #1C2024;
+    --line: #EDE4CC;
+    --text: #2B2214;
+    --ink: #3A2A00;
     --muted: #6B7280;
     --danger: #C62828;
     --warn: #EF6C00;
@@ -34,7 +36,7 @@
   }
   header {
     background: var(--brand);
-    color: #fff;
+    color: var(--ink);
     padding: 14px 20px;
     display: flex;
     align-items: center;
@@ -61,7 +63,7 @@
     width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
     font-size: 14px; background: #fff; color: var(--text);
   }
-  input:focus { outline: 2px solid #A5D6A7; outline-offset: 0; border-color: var(--brand); }
+  input:focus { outline: 2px solid #F2DFA0; outline-offset: 0; border-color: var(--brand); }
   input[disabled] { background: #F1F2F3; color: var(--muted); }
   .row-switch { display: flex; align-items: center; gap: 10px; padding-top: 22px; }
   .switch { position: relative; width: 46px; height: 26px; flex: 0 0 auto; }
@@ -81,7 +83,7 @@
     font: inherit; font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 8px;
     border: 1px solid transparent; cursor: pointer; transition: .15s;
   }
-  button.primary { background: var(--brand); color: #fff; }
+  button.primary { background: var(--brand); color: var(--ink); }
   button.primary:hover { filter: brightness(1.08); }
   button.ghost { background: #fff; border-color: var(--line); color: var(--text); }
   button.ghost:hover { background: #F3F4F5; }
@@ -146,10 +148,10 @@
 <!-- ===================== APP ===================== -->
 <div id="appView" class="hidden">
   <header>
-    <h1>Kojo Admin</h1>
+    <img src="logo.png" alt="Kojo Kasir" style="width:28px;height:28px;border-radius:7px;margin-right:10px"><h1>Kojo Kasir Admin</h1>
     <span class="who" id="whoami"></span>
     <span class="spacer"></span>
-    <button id="logoutBtn" class="ghost sm" style="background:transparent;border-color:rgba(255,255,255,.4);color:#fff">Keluar</button>
+    <button id="logoutBtn" class="ghost sm" style="background:transparent;border-color:rgba(58,42,0,.35);color:var(--ink)">Keluar</button>
   </header>
 
   <main>
